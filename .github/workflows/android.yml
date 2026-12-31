@@ -24,7 +24,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: bash tests/run.sh
-      - name: Configure persistent app signing (if secret is set)
+      - name: Configure persistent app signing (required)
         env:
           SIGNING_BUNDLE: ${{ secrets.SISYPHUS_SIGNING_BUNDLE }}
         run: |
@@ -43,13 +43,12 @@ jobs:
                   f.write('SISYPHUS_KEY_PASSWORD=' + bundle['password'] + '\n')
                   f.write('APK_ARTIFACT=SISYPHUS-stable-APK\n')
               else:
-                  f.write('APK_ARTIFACT=SISYPHUS-test-APK\n')
-                  print('Temporary debug key: test build only, not for long-term updates.')
+                  raise SystemExit('Missing SISYPHUS_SIGNING_BUNDLE repository secret')
           PY
       - run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK_ARTIFACT }}
