@@ -34,7 +34,16 @@ jobs:
           raw = os.environ.get('SIGNING_BUNDLE', '')
           with open(os.environ['GITHUB_ENV'], 'a') as f:
               if raw:
-                  bundle = json.loads(raw)
+                  clean = raw.strip().lstrip('\ufeff').strip()
+                  if clean.startswith('```') and clean.endswith('```'):
+                      clean = clean.split('\n', 1)[-1][:-3].strip()
+                  try:
+                      bundle = json.loads(clean)
+                      if isinstance(bundle, str):
+                          bundle = json.loads(bundle)
+                      assert isinstance(bundle, dict) and 'keystore' in bundle and 'password' in bundle
+                  except (ValueError, AssertionError, TypeError):
+                      raise SystemExit('Signing secret is present but is not a valid JSON signing bundle. Paste the entire contents of the private text file, not its name or link.') from None
                   path = Path(os.environ['RUNNER_TEMP']) / 'sisyphus.p12'
                   path.write_bytes(base64.b64decode(bundle['keystore'], validate=True))
                   path.chmod(0o600)
@@ -45,6 +54,11 @@ jobs:
               else:
                   raise SystemExit('Missing SISYPHUS_SIGNING_BUNDLE repository secret')
           PY
+      - name: Confirm original signing certificate
+        run: |
+          set -euo pipefail
+          actual=$(keytool -exportcert -alias sisyphus -keystore "$SISYPHUS_KEYSTORE" -storetype PKCS12 -storepass:env SISYPHUS_KEY_PASSWORD | sha256sum | cut -d' ' -f1)
+          test "$actual" = "8d049e41317cb2760a7f91807c7d1846702231c60597eab300e3a3e8b11edc12" || { echo "Signing certificate does not match the original."; exit 1; }
       - run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK signature
         run: |
