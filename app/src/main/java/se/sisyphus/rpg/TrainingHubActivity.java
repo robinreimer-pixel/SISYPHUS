@@ -28,28 +28,60 @@ public class TrainingHubActivity extends MainActivity {
     @Override public void onResume(){super.onResume();}
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);handleShare(i);}
     @Override void render(){
-        root=vertical();root.setBackgroundColor(BG);root.setPadding(dp(14),dp(10),dp(14),dp(4));setContentView(root);
-        root.addView(txt("S I S Y P H U S",25,GOLD,true));root.addView(txt("TRAINING LAB  /  "+page.toUpperCase(Locale.ROOT),11,MUTED,true));
-        HorizontalScrollView nav=new HorizontalScrollView(this);nav.setHorizontalScrollBarEnabled(false);LinearLayout n=new LinearLayout(this);
-        for(String s:new String[]{"Översikt","Löpning","Styrka","Ultra","Logg","Data"}){TextView t=txt(s,14,s.equals(page)?GOLD:INK,true);t.setPadding(dp(12),dp(12),dp(12),dp(12));t.setOnClickListener(v->{page=s;render();});n.addView(t);}nav.addView(n);root.addView(nav);
+        root=vertical();root.setBackgroundColor(BG);root.setPadding(dp(14),dp(8),dp(14),dp(4));setContentView(root);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=txt("SISYPHUS",24,GOLD,true);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView settings=txt("Inställningar",13,MUTED,true);settings.setPadding(dp(10),dp(10),dp(2),dp(10));settings.setOnClickListener(v->showSettings());header.addView(settings);root.addView(header);
+        if(page.equals("Översikt")){
+            Button sync=new Button(this);sync.setAllCaps(false);sync.setText(healthBusy||syncBusy?"Synkar…":"Synka");sync.setTextSize(18);sync.setTextColor(BG);sync.setBackground(bg(GOLD,10));sync.setEnabled(!healthBusy&&!syncBusy);sync.setOnClickListener(v->syncAll());root.addView(sync,new LinearLayout.LayoutParams(-1,dp(48)));
+            String status=healthStatus+(syncFolder.isEmpty()?" · FitNotes: ingen mapp vald":" · FitNotes: synkmapp vald");
+            TextView syncText=txt(status,11,MUTED,false);syncText.setMaxLines(3);root.addView(syncText);
+        }
         ScrollView sc=new ScrollView(this);sc.setVerticalScrollBarEnabled(false);body=vertical();sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
         switch(page){case "Löpning"->running();case "Styrka"->strength();case "Ultra"->ultra();case "Logg"->journal();case "Data"->data();case "Utrustning"->equipment();default->overview();}
+        View divider=new View(this);divider.setBackgroundColor(0xff374044);root.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
+        LinearLayout nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);
+        String selected=page.equals("Ultra")||page.equals("Utrustning")?"Löpning":page.equals("Logg")||page.equals("Data")?"Översikt":page;
+        for(String name:new String[]{"Översikt","Löpning","Styrka"}){
+            TextView t=txt(name,15,name.equals(selected)?GOLD:MUTED,true);t.setGravity(Gravity.CENTER);t.setPadding(0,dp(13),0,dp(13));if(name.equals(selected))t.setBackground(bg(PANEL,8));t.setOnClickListener(v->{page=name;render();});nav.addView(t,new LinearLayout.LayoutParams(0,-2,1));
+        }root.addView(nav);
     }
+    void showSettings(){
+        String[] options={"Datakällor och behörigheter","Veckoplan och tävlingsmål","Återhämtning – check-in","Kost, vikt och övrig logg","Utrustning"};
+        new AlertDialog.Builder(this).setTitle("Inställningar").setItems(options,(d,i)->{switch(i){case 0-> {page="Data";render();}case 1->planDialog();case 2->checkinDialog();case 3->{page="Logg";render();}case 4->{page="Utrustning";render();}}}).setNegativeButton("Stäng",null).show();
+    }
+    @Override public void onBackPressed(){if(!page.equals("Översikt")){page="Översikt";render();}else super.onBackPressed();}
     TrainingMetrics.Window window(LocalDate from,LocalDate to){return TrainingMetrics.window(events,sets,labels,rpes,from,to);}
     String duration(double min){long m=Math.round(min);return m/60+" h "+m%60+" min";}
     String signed(double x){return (x>=0?"+":"")+fmt(x);}
     void overview(){
         LocalDate now=LocalDate.now(),monday=now.with(DayOfWeek.MONDAY);
         TrainingMetrics.Window w=window(monday,now),r=window(now.minusDays(6),now),p=window(now.minusDays(13),now.minusDays(7)),m=window(now.minusDays(27),now);
-        LinearLayout c=card(body);heading(c,"DENNA VECKA");c.addView(txt(fmt(w.km())+" km",36,GOLD,true));double target=TrainingMetrics.plannedKm(workdays,longTarget);label(c,"Plan "+fmt(target)+" km · "+workdays+" arbetsdagar + "+fmt(longTarget)+" km långpass");bar(c,"Distansplan (ingen kvot att jaga)",target>0?100*w.km()/target:0,GREEN);
-        line(c,w.runs()+" löppass · "+duration(w.minutes()));line(c,w.doubleDays()+" dagar med dubbelpass · "+w.tempo()+" / "+tempoGoal+" märkta tempopass");line(c,w.strengthDays()+" styrketräningsdagar");line(c,"Längsta pass "+fmt(w.longest())+" km");button(c,"Justera veckoplan",()->planDialog());
-        LinearLayout t=card(body);heading(t,"BELASTNING OCH TREND");line(t,"Senaste 7 dagar: "+fmt(r.km())+" km");line(t,"Föregående 7 dagar: "+fmt(p.km())+" km");line(t,"Skillnad: "+signed(r.km()-p.km())+" km");line(t,"28-dagars veckosnitt: "+fmt(m.km()/4)+" km");line(t,"Längsta pass senaste 28 dagar: "+fmt(m.longest())+" km");label(t,"Rullande fönster beskriver registrerad träning, inte säker skaderisk eller uppmätt form.");if(r.rpeRuns()>0)line(t,"Session-RPE: "+fmt(r.knownRpeLoad())+" AU ("+r.rpeRuns()+"/"+r.runs()+" pass, tidsbaserad)");else label(t,"Session-RPE saknas. Belastning beräknas inte från påhittad intensitet.");
-        LinearLayout b=card(body);heading(b,"12 VECKOR");double max=1;for(int i=11;i>=0;i--){LocalDate d=monday.minusWeeks(i);max=Math.max(max,window(d,d.plusDays(6)).km());}for(int i=11;i>=0;i--){LocalDate d=monday.minusWeeks(i);double k=window(d,d.plusDays(6)).km();spark(b,d.toString().substring(5)+"   "+fmt(k)+" km",k/max);}label(b,"Pågående vecka ingår. Tomma veckor kan betyda saknad import.");
-        LinearLayout recovery=card(body);heading(recovery,"ÅTERHÄMTNING");button(recovery,"Dagens korta check-in (frivillig)",()->checkinDialog());showRecovery(recovery,now);
-        LinearLayout a=card(body);heading(a,"ATT FÖLJA");if(r.runs()==0)line(a,"Ingen löpning importerad senaste 7 dagar.");else{line(a,"Kontrollera kontinuitet, långpass och hur samma pendlingssträcka utvecklas.");if(r.rpeRuns()<r.runs())label(a,"RPE frivilligt: "+(r.runs()-r.rpeRuns())+" pass utan värde.");}
-        label(a,"Ingen automatisk ändring av din plan. Trenden tolkas tillsammans med återhämtning och jämförbara pass.");
-        LinearLayout f=card(body);heading(f,"SYNK");line(f,lastSync);line(f,healthStatus);button(f,"Synka",()->syncAll());button(f,"Importera filer",()->pickMany());
+        LinearLayout c=card(body);heading(c,"DENNA VECKA  ·  "+monday.getDayOfMonth()+"/"+monday.getMonthValue()+"–"+now.getDayOfMonth()+"/"+now.getMonthValue());
+        LinearLayout metrics=new LinearLayout(this);
+        metric(metrics,"LÖPNING",fmt(w.km())+" km",w.runs()+" pass · "+duration(w.minutes()));
+        metric(metrics,"STYRKA",w.strengthDays()+" dagar",strengthSetCount(monday,now)+" FitNotes-set");
+        c.addView(metrics);
+        double target=TrainingMetrics.plannedKm(workdays,longTarget);label(c,"Löpplan "+fmt(target)+" km · "+fmt(w.km())+" km registrerat");
+        spark(c,"",target>0?w.km()/target:0);
+        line(c,"Längsta pass "+fmt(w.longest())+" km · Tempo "+w.tempo()+"/"+tempoGoal);
+        label(c,w.doubleDays()+" dagar med dubbelpass · "+w.runDays()+" löpdagar");
+        LinearLayout t=card(body);heading(t,"SENASTE 7 DAGAR");
+        LinearLayout rolling=new LinearLayout(this);metric(rolling,"LÖPNING",fmt(r.km())+" km",signed(r.km()-p.km())+" km mot föreg. 7 dagar");metric(rolling,"STYRKA",r.strengthDays()+" dagar",strengthSetCount(now.minusDays(6),now)+" FitNotes-set");t.addView(rolling);
+        line(t,"28-dagars veckosnitt: "+fmt(m.km()/4)+" km · "+fmt(m.strengthDays()/4.0)+" styrkedagar");
+        if(r.rpeRuns()>0)label(t,"Session-RPE "+fmt(r.knownRpeLoad())+" AU · "+r.rpeRuns()+"/"+r.runs()+" pass");
+        if(r.runs()==0&&r.strengthDays()==0)label(t,"Ingen träning registrerad i perioden. Kontrollera synken.");
+        LinearLayout recent=card(body);heading(recent,"SENASTE TRÄNING");
+        List<Engine.Event> rr=runs();if(rr.isEmpty())label(recent,"Löpning: ingen historik");else{Engine.Event e=rr.get(0);line(recent,"Löpning · "+e.day()+" · "+fmt(e.km())+" km");label(recent,pace(e.minutes(),e.km())+" · "+duration(e.minutes())+(e.hr()>0?" · "+Math.round(e.hr())+" bpm":""));}
+        LocalDate latestStrength=null;for(FitNotesImport.SetRow row:sets)if(row.reps()>0&&(latestStrength==null||row.day().isAfter(latestStrength)))latestStrength=row.day();
+        for(Engine.Event e:events)if(e.kind().equals("strength")&&(latestStrength==null||e.day().isAfter(latestStrength)))latestStrength=e.day();
+        if(latestStrength==null)label(recent,"Styrka: ingen historik");else{line(recent,"Styrka · "+latestStrength);Map<String,Integer> groups=new LinkedHashMap<>();for(FitNotesImport.SetRow row:sets)if(row.day().equals(latestStrength)&&row.reps()>0)groups.merge(row.exercise(),1,Integer::sum);int count=0;for(var en:groups.entrySet()){label(recent,en.getKey()+" · "+en.getValue()+" set");if(++count==4)break;}if(groups.size()>4)label(recent,"+"+(groups.size()-4)+" övningar");for(Engine.Event e:events)if(e.kind().equals("strength")&&e.day().equals(latestStrength))label(recent,fmt(e.amount())+" reps × "+fmt(e.load())+" kg (manuellt)");}
+        LinearLayout recovery=card(body);heading(recovery,"ÅTERHÄMTNING");showRecovery(recovery,now);button(recovery,"Dagens check-in",()->checkinDialog());
+        LinearLayout b=card(body);heading(b,"12 VECKOR");double max=1;for(int i=11;i>=0;i--){LocalDate d=monday.minusWeeks(i);max=Math.max(max,window(d,d.plusDays(6)).km());}for(int i=11;i>=0;i--){LocalDate d=monday.minusWeeks(i);TrainingMetrics.Window v=window(d,d.plusDays(6));spark(b,d.toString().substring(5)+"   "+fmt(v.km())+" km  ·  "+v.strengthDays()+" styrkedagar",v.km()/max);}label(b,"Tomma veckor kan betyda saknad import.");
+        LinearLayout status=card(body);heading(status,"DATAKÄLLOR");label(status,healthStatus);label(status,lastSync);label(status,"FitNotes kräver CSV-export i vald mapp. Alla siffror avser registrerad träning.");
     }
+    int strengthSetCount(LocalDate from,LocalDate to){int n=0;for(FitNotesImport.SetRow row:sets)if(row.reps()>0&&!row.day().isBefore(from)&&!row.day().isAfter(to))n++;return n;}
+    void metric(LinearLayout parent,String name,String value,String foot){LinearLayout item=vertical();item.setPadding(0,dp(4),dp(8),dp(5));item.addView(txt(name,11,MUTED,true));item.addView(txt(value,26,GOLD,true));item.addView(txt(foot,12,INK,false));parent.addView(item,new LinearLayout.LayoutParams(0,-2,1));}
     void showRecovery(LinearLayout c,LocalDate now){
         JSONObject today=checkins.get(now);
         if(today!=null){line(c,"Idag: "+fmt(today.optDouble("sleep",0))+" h sömn · energi "+today.optInt("energy")+"/5 · bentrötthet "+today.optInt("legs")+"/10");if(today.optInt("pulse")>0)label(c,"Vilopuls "+today.optInt("pulse")+" bpm");}
@@ -70,6 +102,7 @@ public class TrainingHubActivity extends MainActivity {
     List<Engine.Event> runs(){ArrayList<Engine.Event> a=new ArrayList<>();for(Engine.Event e:events)if(e.kind().equals("run"))a.add(e);a.sort(Comparator.comparing(Engine.Event::day).reversed().thenComparing(Engine.Event::id));return a;}
     String type(Engine.Event e){return labels.getOrDefault(e.id(),TYPES[0]);}
     void running(){
+        LocalDate today=LocalDate.now();TrainingMetrics.Window w=window(today.with(DayOfWeek.MONDAY),today);LinearLayout summary=card(body);heading(summary,"LÖPNING DENNA VECKA");summary.addView(txt(fmt(w.km())+" km",32,GOLD,true));line(summary,w.runs()+" pass · "+duration(w.minutes())+" · Längsta "+fmt(w.longest())+" km");button(summary,"Ultra · långpass och tävlingsmål",()->{page="Ultra";render();});
         LinearLayout c=card(body);heading(c,"AEROB EFFEKTIVITET");label(c,"Fart vid liknande puls på samma pendlingssträcka. Ingen VO₂max- eller tröskelskattning från medelpuls.");
         for(String t:new String[]{TYPES[1],TYPES[2]}){line(c,t);List<Engine.Event> rr=new ArrayList<>();for(Engine.Event e:runs())if(type(e).equals(t)&&e.hr()>=100&&e.hr()<=200)rr.add(e);if(rr.isEmpty()){label(c,"Inga jämförbara märkta pass med puls.");continue;}Engine.Event newest=rr.get(0);line(c,"Senaste: "+pace(newest.minutes(),newest.km())+" · "+Math.round(newest.hr())+" bpm");List<Engine.Event> same=rr.stream().filter(e->Math.abs(e.hr()-newest.hr())<=5&&Math.abs(e.km()-newest.km())<=.3).limit(6).collect(java.util.stream.Collectors.toList());if(same.size()>=2){for(Engine.Event e:same)label(c,e.day()+" · "+pace(e.minutes(),e.km())+" · "+Math.round(e.hr())+" bpm");label(c,"Jämför endast liknande underlag, väder och ansträngning.");}}
         LinearLayout d=card(body);heading(d,"DURABILITY");label(d,"Första/andra halvan av GPX-pass över 90 min med tillräcklig puls- och GPS-täckning. Positiv procent = lägre fart per pulsslag. Detta är inte laboratoriemätt löpekonomi.");int count=0;for(Engine.Event e:runs()){RunAnalysis.Detail x=details.get(e.id());if(e.minutes()>=90&&x!=null&&Double.isFinite(x.decoupling())){line(d,e.day()+" · "+fmt(e.km())+" km · "+signed(x.decoupling())+" %");label(d,pace(x.firstPace(),1)+" → "+pace(x.secondPace(),1)+" · "+Math.round(x.firstHr())+" → "+Math.round(x.secondHr())+" bpm");if(++count==5)break;}}if(count==0)label(d,"Underlag saknas. Importera GPX med pulspunkter från ett längre pass.");
@@ -84,6 +117,7 @@ public class TrainingHubActivity extends MainActivity {
         ScrollView scroll=new ScrollView(this);scroll.addView(l);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Passdetaljer").setView(scroll).setNegativeButton("Avbryt",null).setPositiveButton("Spara",null).create();dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(x->{try{double val=num(r);if(val!=Math.floor(val)||val>10)throw new IllegalArgumentException();labels.put(e.id(),TYPES[sp.getSelectedItemPosition()]);if(val==0)rpes.remove(e.id());else rpes.put(e.id(),(int)val);save();render();dialog.dismiss();}catch(Exception ex){toast("RPE ska vara 1–10 eller tomt.");}}));dialog.show();
     }
     void strength(){
+        LocalDate today=LocalDate.now(),week=today.with(DayOfWeek.MONDAY);TrainingMetrics.Window w=window(week,today);LinearLayout summary=card(body);heading(summary,"STYRKA DENNA VECKA");summary.addView(txt(w.strengthDays()+" träningsdagar",28,GOLD,true));line(summary,strengthSetCount(week,today)+" importerade FitNotes-set");
         LinearLayout c=card(body);heading(c,"FITNOTES");label(c,"Set och repetitioner från din egen export. Ingen uppskattad styrkepoäng. Volym kg × reps visas per övning, inte som jämförbar belastning mellan olika övningar.");button(c,"Importera FitNotes CSV",()->pickMany());
         LocalDate now=LocalDate.now(),from=now.minusDays(27);Map<String,List<FitNotesImport.SetRow>> groups=new TreeMap<>();for(FitNotesImport.SetRow s:sets)if(!s.day().isBefore(from)&&!s.day().isAfter(now)&&s.reps()>0)groups.computeIfAbsent(s.exercise(),k->new ArrayList<>()).add(s);
         if(groups.isEmpty())label(c,"Inga importerade styrkeset senaste 28 dagar.");

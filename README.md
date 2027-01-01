@@ -1,4 +1,4 @@
-# SISYPHUS 2.1 — Training Lab
+# SISYPHUS 2.2 — Training Lab
 
 Native Android local training analysis hub. Same application ID as v0.1, compatible with the original local save and backup (additional hub fields). Requires the original private signing certificate for in-place upgrades.
 
@@ -13,3 +13,6 @@ Calendar week plan, rolling 7/28-day running volume, 12-week overview, multiple-
 
 ## Build
 SDK 36, JDK 17, Gradle 8.11.1, AGP 8.9.1. Run bash tests/run.sh. GitHub Actions uses the private SISYPHUS_SIGNING_BUNDLE secret and validates the original certificate. Keep the key outside the repo.
+
+## Navigation
+Three fixed bottom tabs: Overview, Running and Strength. One sync button at the top of Overview. Combined weekly and rolling totals, latest sessions and weekly trend are visible without switching screens. Settings and optional logs are secondary; Ultra is accessible from Running.
