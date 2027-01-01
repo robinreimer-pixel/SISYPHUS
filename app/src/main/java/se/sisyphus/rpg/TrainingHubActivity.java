@@ -103,6 +103,7 @@ public class TrainingHubActivity extends MainActivity {
         label(c,"7 dagar: "+fmt(r.km())+" km ("+signed(r.km()-p.km())+") · "+r.strengthDays()+" styrke"+dayWord(r.strengthDays()));
         label(c,"28-dagars veckosnitt: "+fmt(m.km()/4)+" km · "+fmt(m.strengthDays()/4.0)+" styrkedagar");
         if(r.rpeRuns()>0)label(c,"Session-RPE "+fmt(r.knownRpeLoad())+" AU · "+r.rpeRuns()+"/"+r.runs()+" pass");
+        recordHighlight(body,now);
         journeyCard(body,now);
         volumeCharts(body,now);
         aerobicCard(body,now);
@@ -118,7 +119,7 @@ public class TrainingHubActivity extends MainActivity {
     String pct(double f){return Math.round(100*Climb.clamp(f))+" %";}
     void rememberGoals(LocalDate now){
         for(var en:strengthGoals.entrySet()){var g=en.getValue();var st=Climb.strength(sets,en.getKey(),g,now);if(st.reached()!=null)legacyGoals.add(en.getKey()+" · "+fmt(g.kg())+" kg × "+g.reps()+" × "+g.sets()+" · "+st.reached());}
-        for(Engine.Event e:events){if(e.kind().equals("race")&&e.amount()>=yardGoal)legacyGoals.add(yardGoal+" backyardvarv · "+e.day());if(e.kind().equals("run")&&e.km()>=distanceGoal)legacyGoals.add("Långpassmål "+fmt(distanceGoal)+" km");}
+        for(Engine.Event e:events){if(e.day().isAfter(now))continue;if(e.kind().equals("race")&&e.amount()>=yardGoal)legacyGoals.add(yardGoal+" backyardvarv · "+e.day());if(e.kind().equals("run")&&e.km()>=distanceGoal)legacyGoals.add("Långpassmål "+fmt(distanceGoal)+" km");}
     }
     void strengthGoalPicker(){LinkedHashSet<String> names=new LinkedHashSet<>(exerciseNames);names.addAll(strengthGoals.keySet());for(var r:sets)names.add(r.exercise());ArrayList<String> a=new ArrayList<>(names);new AlertDialog.Builder(this).setTitle("Styrkemål").setItems(a.toArray(new String[0]),(d,i)->strengthGoalDialog(a.get(i))).setNegativeButton("Stäng",null).show();}
     void strengthGoalDialog(String name){
@@ -147,6 +148,7 @@ public class TrainingHubActivity extends MainActivity {
         LinearLayout l=vertical();l.setPadding(dp(16),dp(8),dp(16),dp(8));var factors=ultraFactors(now);line(l,"Förberedelseindex "+pct(Climb.score(factors))+" · underlag "+pct(Climb.coverage(factors)));
         for(var f:factors){line(l,f.name()+" ("+fmt(f.weight())+" %) · "+(Double.isFinite(f.fraction())?pct(f.fraction()):"Saknas"));label(l,f.detail());}
         label(l,"Indexet är forskningsinformerat, inte en validerad prognos för antal varv. Vikter, 90 km/vecka, målanpassning, 5 % drift och övriga referenser är appens heuristik. Okända komponenter bidrar inte till poängen. Inget krav på att träna mer eller nå 100 % före start.");
+        researchLink(l,"Backyard running · fysiologisk motståndskraft (2024)","https://doi.org/10.1002/ejsc.12190");
         researchLink(l,"Knechtle m.fl. 2011 · långpass och maratonresultat","https://pubmed.ncbi.nlm.nih.gov/21642857/");
         researchLink(l,"Tiller m.fl. 2019 · ultranutrition","https://doi.org/10.1186/s12970-019-0312-9");
         researchLink(l,"Durability · metodologiska överväganden","https://doi.org/10.1113/EP092120");
@@ -170,15 +172,59 @@ public class TrainingHubActivity extends MainActivity {
     }
     void journeyCard(LinearLayout parent,LocalDate now){
         LinearLayout c=card(parent);heading(c,"THE LEGACY");label(c,"Dina registrerade prestationer · aldrig reducerade av vila");
-        Spinner sp=new Spinner(this);String[] periods={"All tid","Detta år","Senaste 28 dagar"};sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,periods));sp.setSelection(Math.max(0,Arrays.asList(periods).indexOf(journeyPeriod)));c.addView(sp);LinearLayout panel=vertical();c.addView(panel);
-        Runnable display=()->{panel.removeAllViews();LocalDate start=journeyPeriod.equals("Detta år")?now.withDayOfYear(1):journeyPeriod.equals("Senaste 28 dagar")?now.minusDays(27):LocalDate.of(1900,1,1);var w=window(start,now);long reps=0;for(var r:sets)if(!r.day().isBefore(start)&&!r.day().isAfter(now)&&r.reps()>0)reps+=r.reps();LinearLayout metrics=new LinearLayout(this);metric(metrics,"LÖPNING",fmt(w.km())+" km",duration(w.minutes())+" · "+w.runs()+" pass");metric(metrics,"STYRKA",w.strengthDays()+" dagar",reps+" reps");panel.addView(metrics);line(panel,"Längsta pass "+fmt(w.longest())+" km");TreeMap<LocalDate,Double> weeks=new TreeMap<>();for(var e:runs())if(!e.day().isBefore(start)&&!e.day().isAfter(now))weeks.merge(e.day().with(DayOfWeek.MONDAY),e.km(),Double::sum);label(panel,"Högsta veckovolym i urvalet "+fmt(weeks.values().stream().mapToDouble(x->x).max().orElse(0))+" km");};display.run();
+        Spinner sp=new Spinner(this);String[] periods={"All tid","Detta år","Denna månad","Senaste 28 dagar"};sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,periods));sp.setSelection(Math.max(0,Arrays.asList(periods).indexOf(journeyPeriod)));c.addView(sp);LinearLayout panel=vertical();c.addView(panel);
+        Runnable display=()->{panel.removeAllViews();LocalDate start=journeyPeriod.equals("Detta år")?now.withDayOfYear(1):journeyPeriod.equals("Denna månad")?now.withDayOfMonth(1):journeyPeriod.equals("Senaste 28 dagar")?now.minusDays(27):LocalDate.of(1900,1,1);var w=window(start,now);long reps=0;for(var r:sets)if(!r.day().isBefore(start)&&!r.day().isAfter(now)&&r.reps()>0)reps+=r.reps();LinearLayout metrics=new LinearLayout(this);metric(metrics,"LÖPNING",fmt(w.km())+" km",duration(w.minutes())+" · "+w.runs()+" pass");metric(metrics,"STYRKA",w.strengthDays()+" dagar",reps+" reps");panel.addView(metrics);line(panel,"Längsta pass "+fmt(w.longest())+" km");TreeMap<LocalDate,Double> weeks=new TreeMap<>();for(var e:runs())if(!e.day().isBefore(start)&&!e.day().isAfter(now))weeks.merge(e.day().with(DayOfWeek.MONDAY),e.km(),Double::sum);label(panel,"Högsta veckovolym i urvalet "+fmt(weeks.values().stream().mapToDouble(x->x).max().orElse(0))+" km");button(panel,"Personliga rekord ›",()->recordDialog(start,now));};display.run();
         sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> a,View v,int pos,long id){journeyPeriod=periods[pos];display.run();}public void onNothingSelected(AdapterView<?> a){}});
         rememberGoals(now);if(!legacyGoals.isEmpty())button(c,"Uppnådda mål · "+legacyGoals.size(),()->new AlertDialog.Builder(this).setTitle("THE LEGACY").setItems(legacyGoals.toArray(new String[0]),null).setPositiveButton("Stäng",null).show());
-        double max=runs().stream().mapToDouble(Engine.Event::km).max().orElse(0);var next=TrainingMetrics.nextDistance(max);if(next.isPresent()&&max<distanceGoal){double target=Math.min(distanceGoal,next.getAsInt());progress(c,"Nästa milstolpe",max/target,fmt(max)+" / "+fmt(target)+" km",()->{page="Ultra";render();});}
+        double max=runs().stream().mapToDouble(Engine.Event::km).max().orElse(0);var next=TrainingMetrics.nextDistance(max);if(max<distanceGoal){double target=Math.min(distanceGoal,next.isPresent()?next.getAsInt():distanceGoal);progress(c,"Nästa milstolpe",max/target,fmt(max)+" / "+fmt(target)+" km",()->{page="Ultra";render();});}
         LinearLayout d=card(parent);heading(d,"THE JOURNEY · 28 DAGAR");var a=window(now.minusDays(27),now);var b=window(now.minusDays(55),now.minusDays(28));line(d,"Löpning "+fmt(a.km())+" km · "+signed(a.km()-b.km())+" km mot föregående period");label(d,"Styrka "+a.strengthDays()+" dagar · "+(a.strengthDays()-b.strengthDays()>=0?"+":"")+(a.strengthDays()-b.strengthDays())+" dagar");
+        aerobicReport(d,now);
         int better=0,compared=0;for(var en:strengthGoals.entrySet()){var g=en.getValue();double x=0,y=0;Map<LocalDate,List<FitNotesImport.SetRow>> byDay=new HashMap<>();for(var r:sets)if(r.exercise().equalsIgnoreCase(en.getKey())&&!r.day().isBefore(now.minusDays(55))&&!r.day().isAfter(now))byDay.computeIfAbsent(r.day(),k->new ArrayList<>()).add(r);boolean recent=false,prior=false;for(var e:byDay.entrySet()){double z=Climb.session(e.getValue(),g);if(e.getKey().isBefore(now.minusDays(27))){y=Math.max(y,z);prior=true;}else{x=Math.max(x,z);recent=true;}}if(recent&&prior){compared++;if(x>y+.0001)better++;}}
         if(compared>0)label(d,"Förbättrad målprestation i "+better+" av "+compared+" jämförbara övningar.");else label(d,"Styrkejämförelse: mer historik behövs.");
         if(b.km()>0&&a.km()>b.km())label(d,"THE SYSTEM · The climb continues. Du har sprungit "+fmt(a.km()-b.km())+" km längre än föregående period.");else if(better>0)label(d,"THE SYSTEM · You are no longer who you were. "+better+" övningar har förbättrats.");
+    }
+
+
+    String recordTime(double minutes){long sec=Math.round(minutes*60);return sec>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",sec/3600,(sec/60)%60,sec%60):String.format(Locale.ROOT,"%d:%02d",sec/60,sec%60);}
+    void recordHighlight(LinearLayout parent,LocalDate now){
+        var records=LegacyRecords.summarize(events,sets,details,LocalDate.of(1900,1,1),now);
+        ArrayList<String> recent=new ArrayList<>();LocalDate cutoff=now.minusDays(6);
+        if(records.longest()!=null&&!records.longest().day().isBefore(cutoff))recent.add("Längsta löppass · "+fmt(records.longest().value())+" km");
+        if(records.week()!=null&&!records.week().day().plusDays(6).isBefore(cutoff))recent.add("Högsta veckovolym · "+fmt(records.week().value())+" km"+(records.week().day().equals(now.with(DayOfWeek.MONDAY))?" hittills denna vecka":""));
+        if(records.fiveKm()!=null&&!records.fiveKm().day().isBefore(cutoff))recent.add("5 km · "+recordTime(records.fiveKm().value())+" (GPS-underlag)");
+        if(records.backyard()!=null&&!records.backyard().day().isBefore(cutoff))recent.add("Backyard · "+(int)records.backyard().value()+" varv");
+        for(var r:records.strength())if(!r.day().isBefore(cutoff))recent.add(r.exercise()+" · "+fmt(r.kg())+" kg × "+r.reps());
+        if(recent.isEmpty())return;
+        LinearLayout c=card(parent);heading(c,"THE SYSTEM · REKORD");label(c,"The mountain hasn't changed. You have.");label(c,"Rekord med datum inom senaste 7 dagarna (registrerad historik).");int count=0;for(String x:recent){line(c,x);if(++count==3)break;}button(c,"Alla personliga rekord ›",()->recordDialog(LocalDate.of(1900,1,1),now));
+    }
+    void recordRow(LinearLayout parent,LegacyRecords.Record r,String name,String value){
+        line(parent,name+" · "+value);if(r!=null)label(parent,r.day()+" · "+r.source());
+        if(r!=null&&!r.eventId().isEmpty())for(Engine.Event e:events)if(e.id().equals(r.eventId())&&e.kind().equals("run")){button(parent,"Visa pass ›",()->runDialog(e));break;}
+    }
+    void recordDialog(LocalDate from,LocalDate now){
+        var records=LegacyRecords.summarize(events,sets,details,from,now);LinearLayout l=vertical();l.setPadding(dp(16),dp(8),dp(16),dp(10));
+        label(l,(from.getYear()==1900?"All registrerad historik":from+" – "+now)+". Rekord räknas om vid korrigering av data, aldrig av träningsuppehåll.");
+        heading(l,"LÖPNING");
+        var longest=records.longest();recordRow(l,longest,"Längsta löppass",longest==null?"Underlag saknas":fmt(longest.value())+" km");
+        var week=records.week();recordRow(l,week,"Högsta veckovolym",week==null?"Underlag saknas":fmt(week.value())+" km");if(week!=null)label(l,"Vecka "+week.day()+" – "+week.day().plusDays(6)+". Dagar utanför valt urval räknas inte.");
+        var five=records.fiveKm();recordRow(l,five,"Bästa dokumenterade 5 km",five==null?"Underlag saknas":recordTime(five.value()));
+        label(l,"5 km använder helt GPS-pass på 5,00–5,05 km eller fem hela kilometersplitar med tidstäckning. Ingen extrapolering från medeltempo och ingen garanti att snabbaste rullande 5 km hittas.");
+        var yards=records.backyard();recordRow(l,yards,"Backyardrekord",yards==null?"Inget registrerat tävlingsresultat":(int)yards.value()+" varv · "+fmt(yards.value()*6.706)+" km");
+        heading(l,"STYRKA");
+        if(records.strength().isEmpty())label(l,"Inga registrerade styrkeset i urvalet.");
+        for(var r:records.strength()){line(l,r.exercise()+" · "+fmt(r.kg())+" kg × "+r.reps());label(l,"Tyngsta set · "+r.day());button(l,"Rekord vid varje vikt ›",()->weightRecords(r.exercise(),from,now));}
+        heading(l,"UPPNÅDDA MÅL");if(legacyGoals.isEmpty())label(l,"Inga uppnådda mål arkiverade ännu.");else for(String g:legacyGoals)label(l,g);
+        ScrollView sc=new ScrollView(this);sc.addView(l);new AlertDialog.Builder(this).setTitle("THE LEGACY · Personliga rekord").setView(sc).setPositiveButton("Stäng",null).show();
+    }
+    void weightRecords(String exercise,LocalDate from,LocalDate to){
+        LinearLayout l=vertical();l.setPadding(dp(16),dp(8),dp(16),dp(8));label(l,"Flest repetitioner i ett set vid respektive vikt.");for(var r:LegacyRecords.atEachWeight(sets,exercise,from,to)){line(l,fmt(r.kg())+" kg × "+r.reps());label(l,r.day().toString());}
+        ScrollView sc=new ScrollView(this);sc.addView(l);new AlertDialog.Builder(this).setTitle(exercise+" · rekord").setView(sc).setPositiveButton("Stäng",null).show();
+    }
+    void aerobicReport(LinearLayout parent,LocalDate now){
+        Map<String,Double> moving=new HashMap<>();for(var en:stravaMeta.entrySet()){double m=en.getValue().optDouble("moving",0);if(Double.isFinite(m)&&m>0)moving.put(en.getKey(),m);}
+        for(int i=0;i<2;i++){double km=i==0?4.4:5.7;var change=LegacyRecords.paceChange(events,labels,moving,now,km,TYPES[i+1]);if(change==null){label(parent,fmt(km)+" km · aerob jämförelse: minst tre jämförbara Stravapass per period behövs.");continue;}
+            long sec=Math.round(change.seconds());label(parent,fmt(km)+" km vid 125–135 bpm: "+(sec==0?"oförändrat":Math.abs(sec)+" s/km "+(sec<0?"snabbare":"långsammare"))+" · "+change.recent()+"/"+change.previous()+" pass"+(change.distanceOnly()?" · distansurval":" · märkt pendling"));
+        }
     }
 
     String shortDate(LocalDate d){return d.getDayOfMonth()+"/"+d.getMonthValue();}
