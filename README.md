@@ -1,16 +1,15 @@
-# SISYPHUS — native Android v0.1
+# SISYPHUS 2.0 — Training Lab
 
-The Body Is the Dungeon. Local Android training RPG prototype.
+Native Android local training analysis hub. Same application ID as v0.1, compatible with the original local save and backup (additional hub fields). Requires the original private signing certificate for in-place upgrades.
+
+## Data flow
+- Export your own GPS activities as GPX/TCX from Strava. Import multiple files or share them to SISYPHUS. GPS import uses elapsed time, not Strava moving time.
+- Export FitNotes Android Workout data as CSV. Import it or place it in a dedicated sync folder. Imported FitNotes rows replace the previous FitNotes rows for dates in a complete export. Identical sets in the same file are preserved. Files with invalid rows are rejected rather than replacing partial history.
+- Select a local folder through Android Storage Access Framework. SISYPHUS reads the folder on startup or on demand; GPS imports use timestamp IDs for duplicate detection, and the most recently modified CSV is used. Use a dedicated folder with only workout exports, not body metrics. No direct cloud API/Health Connect connection or automatic export from other apps.
+- All analysis is local. No internet permission, no secrets or training history in the repository. GPX raw positions are not stored; original files stay in the selected folder. Export a JSON backup before upgrading.
+
+## Analysis
+Calendar week plan, rolling 7/28-day running volume, 12-week overview, multiple-run days, manual tempo/route classification, comparable commute pace and HR, GPX elapsed-time split and HR drift estimates, FitNotes exercise progress, long-run ladder and optional nutrition test log. Data coverage is displayed; no medical readiness prediction or automatic training plan change. HR/pace drift is a field proxy, not laboratory-measured durability. GPX must be a running activity; TCX sport is checked, GPX sport is not guaranteed by the format. Confirm the type of exported files before importing.
 
 ## Build
-Use Android SDK Platform 35, JDK 17, Gradle 8.9 and Android Gradle Plugin 8.7.3. Run bash tests/run.sh and gradle :app:assembleDebug. GitHub Actions provides a debug APK artifact when the build succeeds.
-
-## Features
-Local JSON save and backup, physiology-inspired game stats (not medical measurements), lifetime XP and a changing current level, sarcastic distance and pace achievements, reduced XP for manual runs, GPX/TCX import, strength/nutrition/weight logs, equipment history, quests, and vector achievement badges.
-
-GPX/TCX import is manual and uses elapsed time. Imported files are not proof of authenticity. No internet permission. Automatic Strava and Health Connect integration is not implemented. This is a prototype, not a medical model or a production-tested app.
-
-## Updating
-Keep application ID se.sisyphus.rpg, the signing certificate and a compatible save schema. The build uses the workflow run number as versionCode. For persistent signing, configure the GitHub Actions repository secret SISYPHUS_SIGNING_BUNDLE with a JSON object containing a base64 PKCS12 keystore (key alias sisyphus) and its password, with properties keystore and password. Never commit the secret or keystore. Keep a private offline copy.
-
-With the secret, download SISYPHUS-stable-APK. Without it, SISYPHUS-test-APK uses a disposable debug certificate and is not suitable for updates across builds. Export a backup before uninstalling a test build. Do not mix test and stable installations without exporting your data first.
+SDK 35, JDK 17, Gradle 8.9, AGP 8.7.3. Run bash tests/run.sh. GitHub Actions uses the private SISYPHUS_SIGNING_BUNDLE secret and validates the original certificate. Keep the key outside the repo.
