@@ -12,4 +12,4 @@ Native Android local training analysis hub. Same application ID as v0.1, compati
 Calendar week plan, rolling 7/28-day running volume, 12-week overview, multiple-run days, manual tempo/route classification, comparable commute pace and HR, GPX elapsed-time split and HR drift estimates, FitNotes exercise progress, long-run ladder and optional nutrition test log. Data coverage is displayed; no medical readiness prediction or automatic training plan change. HR/pace drift is a field proxy, not laboratory-measured durability. GPX must be a running activity; TCX sport is checked, GPX sport is not guaranteed by the format. Confirm the type of exported files before importing.
 
 ## Build
-SDK 35, JDK 17, Gradle 8.9, AGP 8.7.3. Run bash tests/run.sh. GitHub Actions uses the private SISYPHUS_SIGNING_BUNDLE secret and validates the original certificate. Keep the key outside the repo.
+SDK 36, JDK 17, Gradle 8.11.1, AGP 8.9.1. Run bash tests/run.sh. GitHub Actions uses the private SISYPHUS_SIGNING_BUNDLE secret and validates the original certificate. Keep the key outside the repo.
