@@ -1,4 +1,4 @@
-plugins { id 'com.android.application' }
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android {
     namespace 'se.sisyphus.rpg'
     compileSdk 35
@@ -7,8 +7,9 @@ android {
         minSdk 26
         targetSdk 34
         versionCode = (System.getenv('SISYPHUS_VERSION_CODE') ?: '1').toInteger()
-        versionName '2.0.0'
+        versionName '2.1.0'
     }
+    kotlinOptions { jvmTarget = '17' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     if (System.getenv('SISYPHUS_KEYSTORE')) {
         signingConfigs {
@@ -22,4 +23,10 @@ android {
         }
         buildTypes { debug { signingConfig signingConfigs.stable } }
     }
+}
+
+dependencies {
+    implementation 'androidx.health.connect:connect-client:1.1.0'
+    implementation 'androidx.activity:activity:1.9.3'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
 }

@@ -1,8 +1,23 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
+  <uses-permission android:name="android.permission.health.READ_DISTANCE"/>
+  <uses-permission android:name="android.permission.health.READ_HEART_RATE"/>
+  <queries>
+    <package android:name="com.google.android.apps.healthdata"/>
+    <package android:name="com.github.jamesgay.fitnotes"/>
+    <package android:name="com.strava"/>
+    <package android:name="com.garmin.android.apps.connectmobile"/>
+  </queries>
   <application android:label="SISYPHUS" android:icon="@drawable/ic_sisyphus" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:supportsRtl="true">
     <activity android:name=".TrainingHubActivity" android:exported="true" android:launchMode="singleTop">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="application/gpx+xml"/><data android:mimeType="application/vnd.garmin.tcx+xml"/><data android:mimeType="text/csv"/><data android:mimeType="application/csv"/><data android:mimeType="application/octet-stream"/><data android:mimeType="application/xml"/><data android:mimeType="text/xml"/></intent-filter>
     </activity>
+    <activity android:name=".HealthPrivacyActivity" android:exported="true">
+      <intent-filter><action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/></intent-filter>
+    </activity>
+    <activity-alias android:name=".ViewPermissionUsageActivity" android:exported="true" android:targetActivity=".HealthPrivacyActivity" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+      <intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/><category android:name="android.intent.category.HEALTH_PERMISSIONS"/></intent-filter>
+    </activity-alias>
   </application>
 </manifest>

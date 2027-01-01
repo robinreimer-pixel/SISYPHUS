@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 
-public class MainActivity extends Activity {
+public class MainActivity extends androidx.activity.ComponentActivity {
     static final int BG=0xff121719, PANEL=0xff20282b, GOLD=0xffdcb474, INK=0xffe7e6df, MUTED=0xff9caeae, GREEN=0xff81b69b;
     final List<Engine.Event> events=new ArrayList<>(); final List<Gear> gear=new ArrayList<>(); final Set<String> acknowledged=new HashSet<>();
     record Gear(String id,String name,String state){} LinearLayout root,body; String page="Karaktär"; Engine.Result result;
