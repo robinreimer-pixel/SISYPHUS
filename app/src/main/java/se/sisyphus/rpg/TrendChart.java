@@ -15,6 +15,8 @@ final class TrendChart extends View {
     private final LocalDate first,last;
     private final boolean bars,zero;
     private final DoubleFunction<String> format;
+    java.util.function.Consumer<PerformanceTrends.Sample> onSample;
+    float downX,downY;
     TrendChart(Context c,List<PerformanceTrends.Sample> points,LocalDate first,LocalDate last,boolean bars,boolean zero,int color,DoubleFunction<String> format){
         super(c);this.data=new ArrayList<>(points);this.first=first;this.last=last;this.bars=bars;this.zero=zero;this.accent=color;this.format=format;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -22,6 +24,8 @@ final class TrendChart extends View {
     }
     float dp(float v){return v*getResources().getDisplayMetrics().density;}
     void color(int c){p.setColor(c);p.setStyle(Paint.Style.FILL);}
+    @Override public boolean onTouchEvent(android.view.MotionEvent e){if(onSample==null||data.isEmpty())return false;switch(e.getActionMasked()){case android.view.MotionEvent.ACTION_DOWN:downX=e.getX();downY=e.getY();return true;case android.view.MotionEvent.ACTION_UP:if(Math.abs(e.getX()-downX)<dp(12)&&Math.abs(e.getY()-downY)<dp(12)){float left=dp(49),right=getWidth()-dp(8),plot=right-left;if(plot>0){PerformanceTrends.Sample best=null;float dist=Float.MAX_VALUE;long span=Math.max(1,ChronoUnit.DAYS.between(first,last));for(int i=0;i<data.size();i++){var s=data.get(i);float x=bars?left+plot/data.size()*(i+.5f):left+plot*(float)ChronoUnit.DAYS.between(first,s.day())/span;float d=Math.abs(x-e.getX());if(d<dist){dist=d;best=s;}}if(best!=null){performClick();onSample.accept(best);}}}return true;case android.view.MotionEvent.ACTION_CANCEL:return true;default:return true;}}
+    @Override public boolean performClick(){super.performClick();return true;}
     @Override protected void onDraw(Canvas c){super.onDraw(c);
         float w=getWidth(),h=getHeight(),left=dp(49),right=w-dp(8),top=dp(13),bottom=h-dp(25);
         if(right<=left||bottom<=top)return;

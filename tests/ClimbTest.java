@@ -1,0 +1,6 @@
+import se.sisyphus.rpg.*;import java.time.*;import java.util.*;
+public class ClimbTest {
+ static void check(boolean c,String m){if(!c)throw new AssertionError(m);System.out.println("PASS: "+m);}
+ static FitNotesImport.SetRow r(LocalDate day,double kg,int reps){return new FitNotesImport.SetRow(day,"Swing","",kg,reps,0,"","","");}
+ public static void main(String[] args){LocalDate d=LocalDate.of(2027,1,1);var g=new Climb.Goal(36,25,4);var rows=List.of(r(d,36,25),r(d,36,25),r(d,36,25),r(d,36,25));check(Climb.session(rows,g)==1,"full strength goal");check(Climb.session(List.of(r(d,72,50)),g)==.25,"extra weight and reps do not replace sets");check(Climb.session(List.of(r(d,18,25),r(d,18,25),r(d,18,25),r(d,18,25)),g)==.5,"half weight at full reps");check(Climb.retention(14)==1&&Climb.retention(30)<1,"rest grace and estimated decline");var st=Climb.strength(rows,"Swing",g,d.plusDays(30));check(st.best()==1&&st.current()<1&&st.reached().equals(d),"legacy not reduced by inactivity");check(Climb.strength(rows,"Other",g,d).latest()==null,"unlogged exercise has no evidence");var f=List.of(new Climb.Factor("a",25,1,""),new Climb.Factor("b",75,Double.NaN,""));check(Climb.score(f)==.25&&Climb.coverage(f)==.25,"unknown ultra factors not credited");}
+}
