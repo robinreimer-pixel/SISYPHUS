@@ -11,6 +11,7 @@
   <application android:label="SISYPHUS" android:icon="@drawable/ic_sisyphus" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:supportsRtl="true">
     <activity android:name=".TrainingHubActivity" android:exported="true" android:launchMode="singleTop">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="image/*"/></intent-filter>
       <intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="application/gpx+xml"/><data android:mimeType="application/vnd.garmin.tcx+xml"/><data android:mimeType="text/csv"/><data android:mimeType="application/csv"/><data android:mimeType="application/octet-stream"/><data android:mimeType="application/xml"/><data android:mimeType="text/xml"/></intent-filter>
     </activity>
     <activity android:name=".HealthPrivacyActivity" android:exported="true">

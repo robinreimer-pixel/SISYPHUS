@@ -1,4 +1,4 @@
-# SISYPHUS 2.2 — Training Lab
+# SISYPHUS 2.3 — Training Lab
 
 Native Android local training analysis hub. Same application ID as v0.1, compatible with the original local save and backup (additional hub fields). Requires the original private signing certificate for in-place upgrades.
 
@@ -16,3 +16,6 @@ SDK 36, JDK 17, Gradle 8.11.1, AGP 8.9.1. Run bash tests/run.sh. GitHub Actions 
 
 ## Navigation
 Three fixed bottom tabs: Overview, Running and Strength. One sync button at the top of Overview. Combined weekly and rolling totals, latest sessions and weekly trend are visible without switching screens. Settings and optional logs are secondary; Ultra is accessible from Running.
+
+## Screenshot import
+Select or share a single screenshot. Bundled ML Kit Latin OCR runs locally, then a heuristic parser suggests date, running distance/time/average heart rate or strength exercise/weight/reps. Review and correct before saving. Images and raw OCR text are not persisted. No GPS stream or measured splits can be recovered from a summary image. Similar runs require explicit merge or separate-save choice; strength imports merge missing set multiplicities by date by default. FitNotes full CSV exports remain authoritative. No cloud AI.
