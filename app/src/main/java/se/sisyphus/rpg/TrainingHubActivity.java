@@ -92,10 +92,10 @@ public class TrainingHubActivity extends MainActivity {
     static final String[] CAP_NAMES={"Styrka","Aerob kapacitet","Snabbhet","Uthållighet","Durability","Ultraberedskap"};
     Map<String,Double> actualMoving(){Map<String,Double> m=new HashMap<>();for(var en:stravaMeta.entrySet()){double v=en.getValue().optDouble("moving",0);if(Double.isFinite(v)&&v>0)m.put(en.getKey(),v);}return m;}
     List<Capacity.Metric> baseCapacities(LocalDate day){
-        double strength=0,measured=0;int n=0;for(var en:strengthGoals.entrySet()){var v=Climb.strength(sets,en.getKey(),en.getValue(),day);if(v.latest()!=null){strength+=v.current();measured+=v.current()/Climb.retention(ChronoUnit.DAYS.between(v.latest(),day));n++;}}
+        double strength=Climb.totalStrength(sets,strengthGoals,day);int n=0;for(var en:strengthGoals.entrySet()){if(Climb.strength(sets,en.getKey(),en.getValue(),day).latest()!=null)n++;}
         Map<String,Double> elevation=new HashMap<>();for(var en:stravaMeta.entrySet()){double v=en.getValue().optDouble("elevation",Double.NaN);if(Double.isFinite(v))elevation.put(en.getKey(),v);}
         var w=window(day.minusDays(27),day);var longw=window(day.minusDays(83),day);double continuity=0,target=Math.max(1,weeklyTarget());for(int i=0;i<4;i++){LocalDate end=day.minusDays(i*7);continuity+=Climb.clamp(window(end.minusDays(6),end).km()/target);}continuity/=4;
-        return List.of(new Capacity.Metric(n==0?Double.NaN:strength/n,n,n+"/"+strengthGoals.size()+" målövningar · senast uppmätt "+(n==0?"—":pct(measured/n))+" · aktuell uppskattning"),Capacity.aerobic(events,labels,actualMoving(),elevation,day,aerobicGoal),Capacity.speed(events,details,day,speed5Goal,speed10Goal),Capacity.endurance(w.km()/4,longw.longest(),target,distanceGoal,longw.runs(),continuity),Capacity.durability(events,details,day));
+        return List.of(new Capacity.Metric(strength,n,n+"/"+strengthGoals.size()+" målövningar med data · alla aktiva mål viktas lika"),Capacity.aerobic(events,labels,actualMoving(),elevation,day,aerobicGoal),Capacity.speed(events,details,day,speed5Goal,speed10Goal),Capacity.endurance(w.km()/4,longw.longest(),target,distanceGoal,longw.runs(),continuity),Capacity.durability(events,details,day));
     }
     List<Capacity.Metric> capacities(LocalDate day){
         var base=baseCapacities(day);var factors=ultraFactors(day,base);var out=new ArrayList<>(base);out.add(new Capacity.Metric(Capacity.knownScore(factors),(int)Math.round(100*Climb.coverage(factors)),"Underlag "+pct(Climb.coverage(factors))+" · minst 50 % vikt krävs · ej varvprognos"));return out;
@@ -104,7 +104,7 @@ public class TrainingHubActivity extends MainActivity {
         LocalDate now=LocalDate.now(),monday=now.with(DayOfWeek.MONDAY);
         LinearLayout goal=card(body);heading(goal,"THE MISSION");line(goal,raceName+" · "+yardGoal+" varv");label(goal,fmt(yardGoal*6.706)+" km"+(raceDate.isBlank()?"":" · "+Math.max(0,ChronoUnit.DAYS.between(now,LocalDate.parse(raceDate)))+" dagar kvar"));goal.setOnClickListener(v->planDialog());
         var values=capacities(now);var previous=capacities(now.minusDays(28));
-        LinearLayout climb=card(body);heading(climb,"THE CLIMB");label(climb,"Tryck för förbättring · håll inne för analys");
+        LinearLayout climb=card(body);heading(climb,"THE CLIMB");label(climb,"Tryck för detaljer eller förbättring · håll inne för analys");
         for(int i=0;i<CAP_NAMES.length;i++){final int index=i;var m=values.get(i);var old=previous.get(i);LinearLayout row=vertical();row.setPadding(0,dp(5),0,dp(5));LinearLayout title=new LinearLayout(this);title.setGravity(Gravity.CENTER_VERTICAL);title.addView(txt(CAP_NAMES[i],15,INK,true),new LinearLayout.LayoutParams(0,-2,1));if(Double.isFinite(m.value())&&Double.isFinite(old.value())){long delta=Math.round((m.value()-old.value())*100);TextView change=txt((delta>0?"+":"")+delta+"  ",13,delta>=0?GREEN:MUTED,false);title.addView(change);}title.addView(txt(Double.isFinite(m.value())?pct(m.value()):"—",19,GOLD,true));row.addView(title);if(Double.isFinite(m.value()))spark(row,"",m.value());else label(row,"Underlag saknas");climb.addView(row);row.setOnClickListener(v->capacityPopup(row,index,m,now));row.setOnLongClickListener(v->{capacityDetail(index,now);return true;});}
         label(climb,"Förändring mot för 28 dagar sedan · nuvarande mål");
         var factors=ultraFactors(now,values.subList(0,5));int weakest=Capacity.priority(factors);LinearLayout weak=card(body);heading(weak,"THE WEAKEST LINK");
@@ -126,6 +126,7 @@ public class TrainingHubActivity extends MainActivity {
         }
     }
     void capacityPopup(View anchor,int i,Capacity.Metric m,LocalDate now){
+        if(i==0){strengthInfo(now);return;}
         LinearLayout l=vertical();l.setPadding(dp(16),dp(12),dp(16),dp(12));l.setBackground(bg(PANEL,12));heading(l,CAP_NAMES[i]+" · "+(Double.isFinite(m.value())?pct(m.value()):"Underlag saknas"));label(l,m.detail());String[] text=advice(i,now);line(l,"HOW TO IMPROVE");line(l,text[0]);label(l,"VARFÖR?");label(l,text[1]);label(l,"Exempel inom din plan – inga nya pass läggs till automatiskt.");
         ScrollView sc=new ScrollView(this);sc.addView(l);PopupWindow popup=new PopupWindow(sc,Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(360)),-2,true);popup.setBackgroundDrawable(bg(PANEL,12));popup.setOutsideTouchable(true);popup.setElevation(dp(12));button(l,"Detaljer ›",()->{popup.dismiss();capacityDetail(i,now);});popup.showAsDropDown(anchor,0,-anchor.getHeight(),Gravity.CENTER_HORIZONTAL);
     }
@@ -170,14 +171,33 @@ public class TrainingHubActivity extends MainActivity {
         ScrollView sc=new ScrollView(this);sc.addView(l);new AlertDialog.Builder(this).setTitle("Ultraberedskap · "+yardGoal+" varv").setView(sc).setNegativeButton("Stäng",null).setPositiveButton("Redigera mål",(d,i)->planDialog()).show();
     }
     void researchLink(LinearLayout l,String text,String url){button(l,text,()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))));}
+    String strengthPct(double fraction){return Double.isFinite(fraction)?String.format(Locale.ROOT,"%.1f %%",100*fraction):"—";}
+    void strengthBar(LinearLayout parent,double fraction,int color,int height){
+        FrameLayout track=new FrameLayout(this);track.setBackground(bg(BG,5));parent.addView(track,new LinearLayout.LayoutParams(-1,dp(height)));
+        View fill=new View(this);fill.setBackground(bg(color,5));track.addView(fill,new FrameLayout.LayoutParams(0,-1));
+        track.post(()->{fill.getLayoutParams().width=(int)(track.getWidth()*Climb.clamp(fraction));fill.requestLayout();});
+    }
     void strengthInfo(LocalDate now){
-        LinearLayout l=vertical();l.setPadding(dp(16),dp(8),dp(16),dp(8));for(var en:strengthGoals.entrySet()){var g=en.getValue();var st=Climb.strength(sets,en.getKey(),g,now);line(l,en.getKey()+" · "+pct(st.current()));label(l,"Mål "+fmt(g.kg())+" kg × "+g.reps()+" reps × "+g.sets()+" set · rekord "+pct(st.best())+(st.latest()==null?" · inga set registrerade":" · senaste "+st.latest()));}
-        label(l,"Varje övning viktas lika. För varje set: viktandel × repetitionsandel (vardera max 100 %). De bästa målantalet set från senaste träningsdagen summeras och delas med målantalet set. Saknade set ger noll. Historiskt bästa är separat. Uppskattad bibehållen kapacitet är oförändrad i 14 dagar, därefter multipliceras den med en försiktig avtagande faktor. Denna faktor är en heuristik, inte uppmätt styrkeförlust. Vila kan vara nödvändig.");
-        ScrollView sc=new ScrollView(this);sc.addView(l);new AlertDialog.Builder(this).setTitle("Styrka · beräkning").setView(sc).setNegativeButton("Stäng",null).setPositiveButton("Redigera mål",(d,i)->strengthGoalPicker()).show();
+        LinearLayout l=vertical();l.setPadding(dp(18),dp(14),dp(18),dp(14));l.setBackground(bg(PANEL,12));
+        AlertDialog dialog=new AlertDialog.Builder(this).create();
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.addView(txt("Strength progression",19,INK,true),new LinearLayout.LayoutParams(0,-2,1));
+        TextView close=txt("×",26,MUTED,true);close.setContentDescription("Stäng");close.setPadding(dp(12),0,dp(4),0);close.setOnClickListener(v->dialog.dismiss());header.addView(close);l.addView(header);
+        int completed=0;for(var en:strengthGoals.entrySet()){
+            var g=en.getValue();var st=Climb.strength(sets,en.getKey(),g,now);double f=st.current();if(f>=1)completed++;
+            LinearLayout row=new LinearLayout(this);row.setPadding(0,dp(12),0,dp(4));row.addView(txt(en.getKey(),15,INK,true),new LinearLayout.LayoutParams(0,-2,1));row.addView(txt(strengthPct(f),15,f>=1?GREEN:INK,true));l.addView(row);
+            strengthBar(l,f,f>=1?GREEN:GOLD,8);
+            double dev=Climb.development(sets,en.getKey(),now,g.sets());label(l,"Mål "+fmt(g.kg())+" kg × "+g.reps()+" × "+g.sets()+" · utveckling "+(Double.isFinite(dev)?strengthPct(dev):"—"));
+        }
+        double total=Climb.totalStrength(sets,strengthGoals,now);label(l," ");line(l,"Total strength");l.addView(txt(strengthPct(total),28,GOLD,true));
+        if(Double.isFinite(total))strengthBar(l,total,total>=1?GREEN:GOLD,12);
+        label(l,strengthGoals.isEmpty()?"Inga aktiva styrkemål":completed+" / "+strengthGoals.size()+" uppnådda styrkemål");
+        button(l,"Redigera mål",()->{dialog.dismiss();strengthGoalPicker();});
+        ScrollView sc=new ScrollView(this);sc.addView(l);dialog.setView(sc);dialog.setCanceledOnTouchOutside(true);dialog.show();
+        if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(bg(PANEL,12));dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-dp(24),dp(400)),-2);dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.getWindow().setDimAmount(.55f);}
     }
     void climbCard(LinearLayout parent,LocalDate now){
         LinearLayout c=card(parent);heading(c,"THE CLIMB");label(c,"The mountain hasn't changed. You have.");
-        double total=0,best=0;int logged=0;for(var en:strengthGoals.entrySet()){var x=Climb.strength(sets,en.getKey(),en.getValue(),now);total+=x.current();best+=x.best();if(x.latest()!=null)logged++;}
+        double total=0,best=0;int logged=0;for(var en:strengthGoals.entrySet()){var x=Climb.strength(sets,en.getKey(),en.getValue(),now);total+=Climb.clamp(x.current());best+=Climb.clamp(x.best());if(x.latest()!=null)logged++;}
         int n=strengthGoals.size();progress(c,"Styrka",n>0?total/n:Double.NaN,n>0?"Historiskt bästa per övning "+pct(best/n)+" · "+logged+"/"+n+" övningar med data":"Inga aktiva styrkemål",()->strengthInfo(now));
         var factors=ultraFactors(now);progress(c,"Ultraberedskap",Capacity.knownScore(factors),"Mot "+yardGoal+" varv · underlag "+pct(Climb.coverage(factors))+" · ej resultatprognos",()->ultraInfo(now));
         double longest=runs().stream().mapToDouble(Engine.Event::km).max().orElse(0);progress(c,"Långpassmål",longest/distanceGoal,fmt(longest)+" / "+fmt(distanceGoal)+" km · historiskt rekord",()->planDialog());
